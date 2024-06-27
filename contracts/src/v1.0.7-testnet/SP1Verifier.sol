@@ -14,6 +14,9 @@ contract SP1Verifier is PlonkVerifier, ISP1VerifierWithHash {
     /// @param expected The verifier selector from the first 4 bytes of the VERIFIER_HASH().
     error WrongVerifierSelector(bytes4 received, bytes4 expected);
 
+    /// @notice Thrown when the proof is invalid.
+    error InvalidProof();
+
     function VERSION() external pure returns (string memory) {
         return "v1.0.7-testnet";
     }
@@ -35,16 +38,19 @@ contract SP1Verifier is PlonkVerifier, ISP1VerifierWithHash {
         bytes calldata publicValues,
         bytes calldata proofBytes
     ) external view {
-        bytes4 recievedSelector = bytes4(proofBytes[:4]);
+        bytes4 receivedSelector = bytes4(proofBytes[:4]);
         bytes4 expectedSelector = bytes4(VERIFIER_HASH());
-        if (recievedSelector != expectedSelector) {
-            revert WrongVerifierSelector(recievedSelector, expectedSelector);
+        if (receivedSelector != expectedSelector) {
+            revert WrongVerifierSelector(receivedSelector, expectedSelector);
         }
 
         bytes32 publicValuesDigest = hashPublicValues(publicValues);
         uint256[] memory inputs = new uint256[](2);
         inputs[0] = uint256(programVKey);
         inputs[1] = uint256(publicValuesDigest);
-        this.Verify(proofBytes[4:], inputs);
+        bool success = this.Verify(proofBytes[4:], inputs);
+        if (!success) {
+            revert InvalidProof();
+        }
     }
 }
